@@ -1,27 +1,119 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { expandGlobs } from "./glob";
+import { expandGlobs } from "./shared/glob";
+
+export interface LayoutRule {
+	match: string;
+	preset: string | string[];
+}
+
+export type PathForMap = Record<string, string>;
+export type LayoutForMap = Record<string, string | string[]>;
+
+export interface AssetRoot {
+	dir: string;
+	url?: string;
+	glob?: string;
+}
+
+export type LinkCheckMode = "warn" | "error" | false;
+
+export interface SitemapAlternate {
+	hreflang: string;
+	href: string;
+}
+
+export interface SitemapEntry {
+	loc: string;
+	changefreq?: string;
+	priority?: number | string;
+	lastmod?: string;
+	alternates?: SitemapAlternate[];
+}
+
+export interface SitemapOptions {
+	from?: string;
+	out?: string;
+	include?: string[];
+	exclude?: string[];
+	defaults?: {
+		changefreq?: string;
+		priority?: number | string;
+		lastmod?: string;
+	};
+	alternates?: Record<string, SitemapAlternate[]>;
+	entries?: SitemapEntry[];
+}
+
+export interface RobotsGroup {
+	userAgent: string | string[];
+	allow?: string[];
+	disallow?: string[];
+	crawlDelay?: number;
+}
+
+export interface RobotsOptions {
+	from?: string;
+	out?: string;
+	groups?: RobotsGroup[];
+	lines?: string[];
+	sitemap?: string | false;
+}
+
+export interface RawConfig extends Partial<Config> {
+	build?: Partial<Config>;
+	content?: Partial<Config>;
+	dev?: Partial<Config>;
+	site?: Partial<Config>;
+}
 
 export interface Config {
-	external?: string[];
-	entryPoints?: string[];
-	dir?: string;
-	html?: string[];
-	htmlPath?: string;
-	assets?: string[];
-	singleFile?: boolean;
-	minify?: boolean;
-	split?: boolean;
-	jsx?: boolean;
-	gen?: boolean | string;
-	bannedFiles?: string[];
-	vars?: Record<string, any>;
-	define?: Record<string, string>;
+	dir: string;
+	entryPoints: string[];
+	external: string[];
+	html: string[];
+	htmlPatterns: string[];
+	htmlPath: string;
+	assets: (string | AssetRoot)[];
+	singleFile: boolean;
+	minify: boolean;
+	split: boolean;
+	jsx: boolean;
+	gen: boolean | string;
+	bannedFiles: string[];
+	vars: Record<string, any>;
+	layout: string | string[];
+	layouts: LayoutRule[];
+	pathFor: PathForMap;
+	layoutFor: LayoutForMap;
+	dataDir: string;
+	siteUrl: string;
+	head: boolean;
+	sitemap: false | SitemapOptions;
+	robots: false | RobotsOptions;
+	linkCheck: LinkCheckMode;
+	ignoreLinks: string[];
+	port: number;
+	markdown: boolean;
+	hooks: string;
+	define: Record<string, string>;
 	defineFile?: string;
 }
 
-const { values } = parseArgs({
-	args: process.argv.slice(2),
+const argv = process.argv.slice(2);
+const normalizedArgv: string[] = [];
+for (let i = 0; i < argv.length; i++) {
+	const arg = argv[i];
+	normalizedArgv.push(arg);
+	if (
+		(arg === "-g" || arg === "--gen") &&
+		(i + 1 >= argv.length || argv[i + 1].startsWith("-"))
+	)
+		normalizedArgv.push("true");
+}
+
+const { values, positionals } = parseArgs({
+	args: normalizedArgv,
 	options: {
 		help: {
 			type: "boolean",
@@ -56,6 +148,67 @@ const { values } = parseArgs({
 			type: "string",
 			short: "a",
 		},
+		layout: {
+			type: "string",
+		},
+		"data-dir": {
+			type: "string",
+		},
+		"site-url": {
+			type: "string",
+		},
+		"link-check": {
+			type: "string",
+		},
+		"ignore-links": {
+			type: "string",
+		},
+		sitemap: {
+			type: "boolean",
+			default: false,
+		},
+		"no-sitemap": {
+			type: "boolean",
+			default: false,
+		},
+		robots: {
+			type: "boolean",
+			default: false,
+		},
+		"no-robots": {
+			type: "boolean",
+			default: false,
+		},
+		head: {
+			type: "boolean",
+			default: false,
+		},
+		"no-head": {
+			type: "boolean",
+			default: false,
+		},
+		markdown: {
+			type: "boolean",
+			default: false,
+		},
+		"no-markdown": {
+			type: "boolean",
+			default: false,
+		},
+		serve: {
+			type: "boolean",
+			default: false,
+		},
+		"no-serve": {
+			type: "boolean",
+			default: false,
+		},
+		port: {
+			type: "string",
+		},
+		hooks: {
+			type: "string",
+		},
 		workflow: {
 			type: "boolean",
 			default: false,
@@ -64,7 +217,15 @@ const { values } = parseArgs({
 			type: "boolean",
 			default: false,
 		},
+		minify: {
+			type: "boolean",
+			default: false,
+		},
 		"no-minify": {
+			type: "boolean",
+			default: false,
+		},
+		split: {
 			type: "boolean",
 			default: false,
 		},
@@ -99,6 +260,9 @@ const { values } = parseArgs({
 	allowNegatives: true,
 });
 
+const isDev = positionals.includes("dev");
+export const isServe = values["no-serve"] ? false : isDev || values.serve;
+
 if (values.help) {
 	await import("./help");
 	process.exit(0);
@@ -109,10 +273,42 @@ if (values.version) {
 	process.exit(0);
 }
 
-let configFile: Config = {};
+function normalizeConfig(raw: RawConfig): Partial<Config> {
+	const result: Record<string, any> = {
+		...raw,
+	};
+	for (const domain of [
+		raw.build,
+		raw.content,
+		raw.dev,
+		raw.site,
+	]) {
+		if (domain && typeof domain === "object" && !Array.isArray(domain))
+			Object.assign(result, domain);
+	}
+	for (const key of [
+		"build",
+		"content",
+		"dev",
+		"site",
+	])
+		delete result[key];
+	return result as Partial<Config>;
+}
 
-if (existsSync(values["config-file"]))
-	configFile = JSON.parse(readFileSync(values["config-file"], "utf-8"));
+let configFile: Partial<Config> = {};
+
+if (existsSync(values["config-file"])) {
+	const raw: RawConfig =
+		JSON.parse(readFileSync(values["config-file"], "utf-8")) || {};
+	configFile = normalizeConfig(raw);
+}
+
+const htmlPatterns = values.html
+	? values.html.split(",").filter(Boolean)
+	: configFile.html || [
+			"public/index.html",
+		];
 
 export const config: Config = {
 	dir: values.dir || configFile.dir || "dist",
@@ -120,28 +316,19 @@ export const config: Config = {
 		"src/index.ts",
 	],
 	external: configFile.external || [],
-	html: configFile.html || [
-		"public/index.html",
-	],
+	html: htmlPatterns,
+	htmlPatterns,
 	htmlPath: values.hp || configFile.htmlPath || "public:dist",
 	assets: configFile.assets || [],
 	singleFile: values["single-file"] || configFile.singleFile || false,
 	minify: values["no-minify"]
 		? false
-		: configFile.minify !== undefined
-			? configFile.minify
-			: true,
+		: values.minify || (configFile.minify ?? true),
 	split: values["no-split"]
 		? false
-		: configFile.split !== undefined
-			? configFile.split
-			: true,
+		: values.split || (configFile.split ?? true),
 	jsx: values.jsx || configFile.jsx || false,
-	gen: values.gen
-		? values.gen
-		: configFile.gen !== undefined
-			? configFile.gen
-			: false,
+	gen: parseGen(values.gen) ?? configFile.gen ?? false,
 	bannedFiles: values["banned-files"]
 		? values["banned-files"].split(",").filter(Boolean)
 		: configFile.bannedFiles || [
@@ -149,12 +336,61 @@ export const config: Config = {
 				"index",
 			],
 	vars: configFile.vars || {},
+	layout: values.layout
+		? values.layout.split(",").filter(Boolean)
+		: configFile.layout || [],
+	layouts: configFile.layouts || [],
+	pathFor: configFile.pathFor || {},
+	layoutFor: configFile.layoutFor || {},
+	dataDir: values["data-dir"] || configFile.dataDir || "pressure/data",
+	siteUrl: values["site-url"] || configFile.siteUrl || "",
+	head: values["no-head"] ? false : values.head || (configFile.head ?? true),
+	sitemap: values["no-sitemap"]
+		? (false as const)
+		: normalizeSitemap(values.sitemap || configFile.sitemap),
+	robots: values["no-robots"]
+		? (false as const)
+		: normalizeRobots(values.robots || configFile.robots),
+	linkCheck:
+		parseLinkCheck(values["link-check"]) ?? configFile.linkCheck ?? "warn",
+	ignoreLinks: values["ignore-links"]
+		? values["ignore-links"].split(",").filter(Boolean)
+		: configFile.ignoreLinks || [],
+	port: Number(values.port) || configFile.port || 3000,
+	markdown: values["no-markdown"]
+		? false
+		: values.markdown || configFile.markdown || false,
+	hooks: values.hooks || configFile.hooks || "pressure/hooks.ts",
 	define: {
 		...(configFile.define || {}),
 		...parseDefines(values.define),
 	},
 	defineFile: values["define-file"] || configFile.defineFile,
 };
+
+function normalizeSitemap(value: boolean | SitemapOptions | undefined) {
+	if (!value) return false as const;
+	return value === true ? {} : value;
+}
+
+function normalizeRobots(value: boolean | RobotsOptions | undefined) {
+	if (!value) return false as const;
+	return value === true ? {} : value;
+}
+
+function parseGen(raw?: string): boolean | string | undefined {
+	if (!raw) return undefined;
+	if (raw === "true" || raw === "1") return true;
+	if (raw === "false" || raw === "0") return false;
+	return raw;
+}
+
+function parseLinkCheck(raw?: string): LinkCheckMode | undefined {
+	if (!raw) return undefined;
+	if (raw === "off" || raw === "none" || raw === "false") return false;
+	if (raw === "error") return "error";
+	return "warn";
+}
 
 function parseDefines(raw?: string) {
 	const result: Record<string, string> = {};
@@ -167,12 +403,11 @@ function parseDefines(raw?: string) {
 	return result;
 }
 
-config.html = expandGlobs(config.html);
+config.html = expandGlobs(config.htmlPatterns);
 
 if (values.entry) config.entryPoints = values.entry.split(",").filter(Boolean);
 if (values.external)
 	config.external = values.external.split(",").filter(Boolean);
-if (values.html) config.html = values.html.split(",").filter(Boolean);
 if (values.assets) config.assets = values.assets.split(",").filter(Boolean);
 
 if (values.workflow) writeFileSync("pressure-out-dir.log", config.dir);

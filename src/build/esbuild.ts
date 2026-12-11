@@ -2,7 +2,7 @@ import esbuild from "esbuild";
 import stylePlugin from "esbuild-style-plugin";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
-import { Config } from "./opts";
+import { Config } from "../opts";
 import { resolveDefines } from "./define";
 
 export async function buildCode(config: Config) {

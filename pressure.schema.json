@@ -2,9 +2,65 @@
 	"$schema": "http://json-schema.org/draft-07/schema#",
 	"$id": "https://github.com/wxn0brP/pressure/pressure.schema.json",
 	"title": "Pressure Configuration",
-	"description": "Configuration schema for pressure static site bundler",
+	"description": "Configuration schema for pressure static site bundler. Options may be grouped in build, content, dev and site; legacy flat keys are still accepted and section values take precedence.",
 	"type": "object",
 	"properties": {
+		"build": {
+			"type": "object",
+			"description": "Build and output options",
+			"properties": {
+				"dir": { "$ref": "#/properties/dir" },
+				"entryPoints": { "$ref": "#/properties/entryPoints" },
+				"external": { "$ref": "#/properties/external" },
+				"minify": { "$ref": "#/properties/minify" },
+				"split": { "$ref": "#/properties/split" },
+				"jsx": { "$ref": "#/properties/jsx" },
+				"singleFile": { "$ref": "#/properties/singleFile" },
+				"define": { "$ref": "#/properties/define" },
+				"defineFile": { "$ref": "#/properties/defineFile" },
+				"gen": { "$ref": "#/properties/gen" },
+				"bannedFiles": { "$ref": "#/properties/bannedFiles" },
+				"hooks": { "$ref": "#/properties/hooks" }
+			},
+			"additionalProperties": false
+		},
+		"content": {
+			"type": "object",
+			"description": "Page discovery, data, layouts and rendering",
+			"properties": {
+				"html": { "$ref": "#/properties/html" },
+				"htmlPath": { "$ref": "#/properties/htmlPath" },
+				"dataDir": { "$ref": "#/properties/dataDir" },
+				"markdown": { "$ref": "#/properties/markdown" },
+				"layout": { "$ref": "#/properties/layout" },
+				"layouts": { "$ref": "#/properties/layouts" },
+				"pathFor": { "$ref": "#/properties/pathFor" },
+				"layoutFor": { "$ref": "#/properties/layoutFor" },
+				"vars": { "$ref": "#/properties/vars" },
+				"head": { "$ref": "#/properties/head" }
+			},
+			"additionalProperties": false
+		},
+		"dev": {
+			"type": "object",
+			"description": "Local development server options",
+			"properties": {
+				"port": { "$ref": "#/properties/port" }
+			},
+			"additionalProperties": false
+		},
+		"site": {
+			"type": "object",
+			"description": "Published site URL, discovery files and link validation",
+			"properties": {
+				"siteUrl": { "$ref": "#/properties/siteUrl" },
+				"sitemap": { "$ref": "#/properties/sitemap" },
+				"robots": { "$ref": "#/properties/robots" },
+				"linkCheck": { "$ref": "#/properties/linkCheck" },
+				"ignoreLinks": { "$ref": "#/properties/ignoreLinks" }
+			},
+			"additionalProperties": false
+		},
 		"dir": {
 			"type": "string",
 			"description": "The output directory for the bundled files",
@@ -40,20 +96,45 @@
 		},
 		"htmlPath": {
 			"type": "string",
-			"description": "Path mapping for HTML files, e.g., \"public:dist\"",
+			"description": "Path mapping for HTML files, e.g. \"public:dist\"",
 			"default": "public:dist"
 		},
 		"assets": {
 			"type": "array",
-			"description": "An array of asset directories to copy",
+			"description": "Asset directories registered as source roots, never copied",
 			"items": {
-				"type": "string"
+				"oneOf": [
+					{
+						"type": "string"
+					},
+					{
+						"type": "object",
+						"properties": {
+							"dir": {
+								"type": "string"
+							},
+							"url": {
+								"type": "string",
+								"description": "URL prefix for this root",
+								"default": "/"
+							},
+							"glob": {
+								"type": "string",
+								"default": "**/*"
+							}
+						},
+						"required": [
+							"dir"
+						],
+						"additionalProperties": false
+					}
+				]
 			},
 			"default": []
 		},
 		"singleFile": {
 			"type": "boolean",
-			"description": "Bundle everything into a single HTML file with inline JS and CSS",
+			"description": "Inline JS and CSS into the rendered HTML",
 			"default": false
 		},
 		"minify": {
@@ -96,9 +177,361 @@
 		},
 		"vars": {
 			"type": "object",
-			"description": "Variables passed to FalconFrame renderHTM",
+			"description": "Variables passed to FalconFrame renderHTML",
 			"additionalProperties": true,
 			"default": {}
+		},
+		"layout": {
+			"description": "Base layout chain, innermost first, full document last",
+			"oneOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			],
+			"default": []
+		},
+		"layouts": {
+			"type": "array",
+			"description": "Path rules adding preset body templates to the layout chain",
+			"items": {
+				"type": "object",
+				"properties": {
+					"match": {
+						"type": "string",
+						"description": "Glob matched against the source path"
+					},
+					"preset": {
+						"description": "Preset template or chain",
+						"oneOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							}
+						]
+					}
+				},
+				"required": [
+					"match",
+					"preset"
+				],
+				"additionalProperties": false
+			},
+			"default": []
+		},
+		"pathFor": {
+			"type": "object",
+			"description": "Map of source file globs to output paths. {path}, {name} and {dir} are replaced. Later matching keys win.",
+			"additionalProperties": {
+				"type": "string"
+			},
+			"default": {}
+		},
+		"layoutFor": {
+			"type": "object",
+			"description": "Map of source file globs to layout chains. Later matching keys win. Overridden by pressure/html.ts.",
+			"additionalProperties": {
+				"oneOf": [
+					{
+						"type": "string"
+					},
+					{
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					}
+				]
+			},
+			"default": {}
+		},
+		"dataDir": {
+			"type": "string",
+			"description": "Directory with data files cascading by page path",
+			"default": "pressure/data"
+		},
+		"siteUrl": {
+			"type": "string",
+			"description": "Public site URL used for canonical links, sitemap and robots",
+			"default": ""
+		},
+		"head": {
+			"type": "boolean",
+			"description": "Generate the head string available as {{head}}",
+			"default": true
+		},
+		"sitemap": {
+			"description": "Sitemap generation, optionally based on an existing file",
+			"oneOf": [
+				{
+					"type": "boolean",
+					"enum": [
+						false
+					]
+				},
+				{
+					"type": "object",
+					"properties": {
+						"from": {
+							"type": "string",
+							"description": "Existing sitemap.xml used as a base. Its url entries are preserved."
+						},
+						"out": {
+							"type": "string"
+						},
+						"include": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "Globs of page URLs to include"
+						},
+						"exclude": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"defaults": {
+							"type": "object",
+							"properties": {
+								"changefreq": {
+									"type": "string"
+								},
+								"priority": {
+									"oneOf": [
+										{
+											"type": "number"
+										},
+										{
+											"type": "string"
+										}
+									]
+								},
+								"lastmod": {
+									"type": "string"
+								}
+							},
+							"additionalProperties": false
+						},
+						"alternates": {
+							"type": "object",
+							"description": "hreflang links keyed by page URL",
+							"additionalProperties": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"hreflang": {
+											"type": "string"
+										},
+										"href": {
+											"type": "string",
+											"description": "Absolute URL or a path resolved against siteUrl"
+										}
+									},
+									"required": [
+										"hreflang",
+										"href"
+									],
+									"additionalProperties": false
+								}
+							}
+						},
+						"entries": {
+							"type": "array",
+							"description": "Extra or overriding URLs",
+							"items": {
+								"type": "object",
+								"properties": {
+									"loc": {
+										"type": "string"
+									},
+									"changefreq": {
+										"type": "string"
+									},
+									"priority": {
+										"oneOf": [
+											{
+												"type": "number"
+											},
+											{
+												"type": "string"
+											}
+										]
+									},
+									"lastmod": {
+										"type": "string"
+									},
+									"alternates": {
+										"type": "array",
+										"items": {
+											"type": "object",
+											"properties": {
+												"hreflang": {
+													"type": "string"
+												},
+												"href": {
+													"type": "string",
+													"description": "Absolute URL or a path resolved against siteUrl"
+												}
+											},
+											"required": [
+												"hreflang",
+												"href"
+											],
+											"additionalProperties": false
+										}
+									}
+								},
+								"required": [
+									"loc"
+								],
+								"additionalProperties": false
+							}
+						}
+					},
+					"additionalProperties": false
+				}
+			],
+			"default": false
+		},
+		"robots": {
+			"description": "robots.txt generation with custom rules",
+			"oneOf": [
+				{
+					"type": "boolean",
+					"enum": [
+						false
+					]
+				},
+				{
+					"type": "object",
+					"properties": {
+						"from": {
+							"type": "string",
+							"description": "Existing robots.txt used as a base"
+						},
+						"out": {
+							"type": "string"
+						},
+						"groups": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"userAgent": {
+										"oneOf": [
+											{
+												"type": "string"
+											},
+											{
+												"type": "array",
+												"items": {
+													"type": "string"
+												}
+											}
+										]
+									},
+									"allow": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										}
+									},
+									"disallow": {
+										"type": "array",
+										"items": {
+											"type": "string"
+										}
+									},
+									"crawlDelay": {
+										"type": "number"
+									}
+								},
+								"required": [
+									"userAgent"
+								],
+								"additionalProperties": false
+							}
+						},
+						"lines": {
+							"type": "array",
+							"description": "Extra raw lines",
+							"items": {
+								"type": "string"
+							}
+						},
+						"sitemap": {
+							"description": "Sitemap URL, false to omit the directive",
+							"oneOf": [
+								{
+									"type": "string"
+								},
+								{
+									"type": "boolean",
+									"enum": [
+										false
+									]
+								}
+							]
+						}
+					},
+					"additionalProperties": false
+				}
+			],
+			"default": false
+		},
+		"linkCheck": {
+			"description": "Local link validation mode",
+			"oneOf": [
+				{
+					"type": "string",
+					"enum": [
+						"warn",
+						"error"
+					]
+				},
+				{
+					"type": "boolean",
+					"enum": [
+						false
+					]
+				}
+			],
+			"default": "warn"
+		},
+		"ignoreLinks": {
+			"type": "array",
+			"description": "Glob patterns ignored by the link checker",
+			"items": {
+				"type": "string"
+			},
+			"default": []
+		},
+		"port": {
+			"type": "number",
+			"default": 3000
+		},
+		"markdown": {
+			"type": "boolean",
+			"description": "Render .md files listed in html as pages",
+			"default": false
+		},
+		"hooks": {
+			"type": "string",
+			"description": "Optional script exporting beforeBuild, afterRender and afterBuild",
+			"default": "pressure/hooks.ts"
 		},
 		"define": {
 			"type": "object",

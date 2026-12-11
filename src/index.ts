@@ -1,56 +1,86 @@
 #!/usr/bin/env bun
 
-import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { copyAssets } from "./assets";
-import { buildCode } from "./esbuild";
-import { generateModules } from "./gen";
-import { buildHTML } from "./html";
-import { config } from "./opts";
+import { existsSync, mkdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import { buildAssetRegistry, normalizeUrl } from "./shared/assets";
+import { buildCode } from "./build/esbuild";
+import { generateModules } from "./build/gen";
+import { expandGlobs } from "./shared/glob";
+import { buildHTML, cleanInlineOutputs } from "./content/html";
+import { loadHooks } from "./build/hooks";
+import { importFresh, nextImportEpoch } from "./shared/imports";
+import { config, isServe } from "./opts";
+import { startServer } from "./dev/serve";
+import { watchSources } from "./dev/watch";
 
-if (!existsSync(config.dir))
-	mkdirSync(config.dir, {
-		recursive: true,
-	});
+async function build(writeHtml = true) {
+	nextImportEpoch();
+	config.html = expandGlobs(config.htmlPatterns);
+	if (!existsSync(config.dir))
+		mkdirSync(config.dir, {
+			recursive: true,
+		});
 
-if (config.gen) {
-	if (config.gen === true) {
-		const srcDir = join(process.cwd(), "src");
-		const outFile = join(srcDir, "__all_modules.ts");
-		generateModules(
-			srcDir,
-			outFile,
-			config.bannedFiles || [
-				"self",
-				"index",
-			],
-		);
-	} else if (existsSync(config.gen)) {
-		await import(process.cwd() + "/" + config.gen);
-		console.log("[PRESSURE] Gen script executed", config.gen);
+	if (config.gen) {
+		if (config.gen === true) {
+			const srcDir = join(process.cwd(), "src");
+			const outFile = join(srcDir, "__all_modules.ts");
+			generateModules(
+				srcDir,
+				outFile,
+				config.bannedFiles || [
+					"self",
+					"index",
+				],
+			);
+		} else if (existsSync(config.gen)) {
+			await importFresh(config.gen);
+			console.log("[PRESSURE] Gen script executed", config.gen);
+		}
 	}
-}
 
-const metafile = await buildCode(config);
-await copyAssets(config);
-await buildHTML(config);
+	const hooks = await loadHooks(config);
+	await hooks.beforeBuild?.(config);
 
-if (config.singleFile && metafile) {
-	const filesToDelete = Object.keys(metafile.outputs).filter(
-		f => f.endsWith(".js") || f.endsWith(".css") || f.endsWith(".map"),
+	const metafile = await buildCode(config);
+	const registry = buildAssetRegistry(config);
+
+	const outputs = new Map<string, string>();
+	const builtOutputs =
+		metafile && "outputs" in metafile ? metafile.outputs : {};
+	for (const file of Object.keys(builtOutputs)) {
+		if (!/\.(js|css|map)$/.test(file)) continue;
+		const rel = relative(config.dir, file).replace(/\\/g, "/");
+		outputs.set(normalizeUrl(`/${rel}`), file);
+	}
+
+	const pages = await buildHTML(
+		config,
+		registry,
+		outputs,
+		hooks,
+		isServe,
+		writeHtml,
 	);
-	for (const file of filesToDelete) {
-		if (existsSync(file)) rmSync(file);
-	}
-	const copiedAssets =
-		config.assets?.map(a => {
-			const name = a.split("/").pop();
-			return `${config.dir}/${name}`;
-		}) || [];
-	for (const file of copiedAssets) {
-		if (existsSync(file)) rmSync(file);
-	}
-	console.log("[PRESSURE] Cleaned up separate JS/CSS files");
+	if (config.singleFile) cleanInlineOutputs(outputs);
+
+	console.log("[PRESSURE] Build Done");
+	return {
+		registry,
+		pages,
+	};
 }
 
-console.log("[PRESSURE] Build Done");
+let built = await build(!isServe);
+
+if (isServe) {
+	const server = await startServer(config, built.registry, () => built.pages);
+	watchSources(
+		config,
+		() => built.registry,
+		async () => {
+			built = await build(false);
+		},
+		server.notify,
+	);
+}

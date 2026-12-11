@@ -42,6 +42,7 @@ export async function buildCode(config: Config) {
 		const shimPath = join(
 			dirname(fileURLToPath(import.meta.url)),
 			"..",
+			"..",
 			"vhtml-shim.js",
 		);
 		buildOptions.jsxFactory = "h";

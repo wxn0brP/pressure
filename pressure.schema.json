@@ -2,25 +2,25 @@
 	"$schema": "http://json-schema.org/draft-07/schema#",
 	"$id": "https://github.com/wxn0brP/pressure/pressure.schema.json",
 	"title": "Pressure Configuration",
-	"description": "Configuration schema for pressure static site bundler. Options may be grouped in build, content, dev and site; legacy flat keys are still accepted and section values take precedence.",
+	"description": "Configuration schema for pressure static site bundler. Options are grouped in build, content, dev and site; assets stays at the root.",
 	"type": "object",
 	"properties": {
 		"build": {
 			"type": "object",
 			"description": "Build and output options",
 			"properties": {
-				"dir": { "$ref": "#/properties/dir" },
-				"entryPoints": { "$ref": "#/properties/entryPoints" },
-				"external": { "$ref": "#/properties/external" },
-				"minify": { "$ref": "#/properties/minify" },
-				"split": { "$ref": "#/properties/split" },
-				"jsx": { "$ref": "#/properties/jsx" },
-				"singleFile": { "$ref": "#/properties/singleFile" },
-				"define": { "$ref": "#/properties/define" },
-				"defineFile": { "$ref": "#/properties/defineFile" },
-				"gen": { "$ref": "#/properties/gen" },
-				"bannedFiles": { "$ref": "#/properties/bannedFiles" },
-				"hooks": { "$ref": "#/properties/hooks" }
+				"dir": { "$ref": "#/definitions/dir" },
+				"entryPoints": { "$ref": "#/definitions/entryPoints" },
+				"external": { "$ref": "#/definitions/external" },
+				"minify": { "$ref": "#/definitions/minify" },
+				"split": { "$ref": "#/definitions/split" },
+				"jsx": { "$ref": "#/definitions/jsx" },
+				"singleFile": { "$ref": "#/definitions/singleFile" },
+				"define": { "$ref": "#/definitions/define" },
+				"defineFile": { "$ref": "#/definitions/defineFile" },
+				"gen": { "$ref": "#/definitions/gen" },
+				"bannedFiles": { "$ref": "#/definitions/bannedFiles" },
+				"hooks": { "$ref": "#/definitions/hooks" }
 			},
 			"additionalProperties": false
 		},
@@ -28,16 +28,16 @@
 			"type": "object",
 			"description": "Page discovery, data, layouts and rendering",
 			"properties": {
-				"html": { "$ref": "#/properties/html" },
-				"htmlPath": { "$ref": "#/properties/htmlPath" },
-				"dataDir": { "$ref": "#/properties/dataDir" },
-				"markdown": { "$ref": "#/properties/markdown" },
-				"layout": { "$ref": "#/properties/layout" },
-				"layouts": { "$ref": "#/properties/layouts" },
-				"pathFor": { "$ref": "#/properties/pathFor" },
-				"layoutFor": { "$ref": "#/properties/layoutFor" },
-				"vars": { "$ref": "#/properties/vars" },
-				"head": { "$ref": "#/properties/head" }
+				"html": { "$ref": "#/definitions/html" },
+				"htmlPath": { "$ref": "#/definitions/htmlPath" },
+				"dataDir": { "$ref": "#/definitions/dataDir" },
+				"markdown": { "$ref": "#/definitions/markdown" },
+				"layout": { "$ref": "#/definitions/layout" },
+				"layouts": { "$ref": "#/definitions/layouts" },
+				"pathFor": { "$ref": "#/definitions/pathFor" },
+				"layoutFor": { "$ref": "#/definitions/layoutFor" },
+				"vars": { "$ref": "#/definitions/vars" },
+				"head": { "$ref": "#/definitions/head" }
 			},
 			"additionalProperties": false
 		},
@@ -45,7 +45,7 @@
 			"type": "object",
 			"description": "Local development server options",
 			"properties": {
-				"port": { "$ref": "#/properties/port" }
+				"port": { "$ref": "#/definitions/port" }
 			},
 			"additionalProperties": false
 		},
@@ -53,14 +53,18 @@
 			"type": "object",
 			"description": "Published site URL, discovery files and link validation",
 			"properties": {
-				"siteUrl": { "$ref": "#/properties/siteUrl" },
-				"sitemap": { "$ref": "#/properties/sitemap" },
-				"robots": { "$ref": "#/properties/robots" },
-				"linkCheck": { "$ref": "#/properties/linkCheck" },
-				"ignoreLinks": { "$ref": "#/properties/ignoreLinks" }
+				"siteUrl": { "$ref": "#/definitions/siteUrl" },
+				"sitemap": { "$ref": "#/definitions/sitemap" },
+				"robots": { "$ref": "#/definitions/robots" },
+				"linkCheck": { "$ref": "#/definitions/linkCheck" },
+				"ignoreLinks": { "$ref": "#/definitions/ignoreLinks" }
 			},
 			"additionalProperties": false
 		},
+		"assets": { "$ref": "#/definitions/assets" }
+	},
+	"additionalProperties": false,
+	"definitions": {
 		"dir": {
 			"type": "string",
 			"description": "The output directory for the bundled files",
@@ -545,6 +549,5 @@
 			"type": "string",
 			"description": "Path to a script run at build time that returns define values (object or function, sync or async)"
 		}
-	},
-	"additionalProperties": false
+	}
 }

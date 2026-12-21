@@ -91,7 +91,7 @@ Example `pressure.json`:
 }
 ```
 
-Options are grouped in sections. A value inside a section takes precedence over the same key at the top level, and command-line arguments override both. The legacy flat form is still accepted.
+Options are grouped in sections and command-line arguments override them. Older flat configs need to be converted with `pressure migrate` before pressure will read them.
 
 #### `build`
 
@@ -161,6 +161,16 @@ Flags that have no config-file equivalent:
 | `--workflow` | Write the output directory to `pressure-out-dir.log` |
 
 Every other option has a config-file key. Boolean keys with a `true` default have both positive and negative flags, for example `--head` and `--no-head`, or `--minify` and `--no-minify`. See [help](./src/help.ts) for the full list.
+
+### Migrating an Older Config
+
+Configs that put options directly at the root are no longer read. Convert one in place with:
+
+```bash
+pressure migrate [file]
+```
+
+The default file is `pressure.json`. Each flat key is moved into its `build`, `content`, `dev` or `site` section and `assets` stays at the root. When a flat key conflicts with a value already in a section, the section value is kept. Pass `-o <file>` to write somewhere else or `--stdout` to print the result without writing.
 
 ### Additional Files
 

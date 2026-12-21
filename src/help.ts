@@ -3,6 +3,7 @@ export {};
 const help = `
 Usage: pressure [options]
        pressure dev [options]
+       pressure migrate [file] [options]
 
 General:
     -h, --help             Show this help message
@@ -52,6 +53,11 @@ Dev:
 Gen:
     -g, --gen              Enable built-in gen (-g) or path to a custom script
     --banned-files         Files to exclude from gen (comma-separated)
+
+Migrate:
+    pressure migrate       Rewrite a flat config into the sectioned schema
+    -o, --out              Write the migrated config to a different file
+    --stdout               Print the migrated config instead of writing it
 `;
 
 console.log(help.trim());

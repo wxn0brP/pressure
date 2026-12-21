@@ -1,6 +1,14 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { sectionOf } from "./shared/config-keys";
 import { expandGlobs } from "./shared/glob";
+import { error } from "./shared/log";
+
+if (process.argv[2] === "migrate") {
+	const { runMigrate } = await import("./migrate");
+	await runMigrate(process.argv.slice(3));
+	process.exit(process.exitCode ?? 0);
+}
 
 export interface LayoutRule {
 	match: string;
@@ -60,11 +68,12 @@ export interface RobotsOptions {
 	sitemap?: string | false;
 }
 
-export interface RawConfig extends Partial<Config> {
+export interface ConfigFile {
 	build?: Partial<Config>;
 	content?: Partial<Config>;
 	dev?: Partial<Config>;
 	site?: Partial<Config>;
+	assets?: Config["assets"];
 }
 
 export interface Config {
@@ -273,10 +282,8 @@ if (values.version) {
 	process.exit(0);
 }
 
-function normalizeConfig(raw: RawConfig): Partial<Config> {
-	const result: Record<string, any> = {
-		...raw,
-	};
+function normalizeConfig(raw: ConfigFile): Partial<Config> {
+	const result: Record<string, any> = {};
 	for (const domain of [
 		raw.build,
 		raw.content,
@@ -286,21 +293,25 @@ function normalizeConfig(raw: RawConfig): Partial<Config> {
 		if (domain && typeof domain === "object" && !Array.isArray(domain))
 			Object.assign(result, domain);
 	}
-	for (const key of [
-		"build",
-		"content",
-		"dev",
-		"site",
-	])
-		delete result[key];
+	if (raw.assets !== undefined) result.assets = raw.assets;
 	return result as Partial<Config>;
 }
 
 let configFile: Partial<Config> = {};
 
 if (existsSync(values["config-file"])) {
-	const raw: RawConfig =
+	const raw: ConfigFile =
 		JSON.parse(readFileSync(values["config-file"], "utf-8")) || {};
+	const legacyKeys = Object.keys(raw).filter(key => sectionOf(key));
+	if (legacyKeys.length) {
+		error(
+			`Legacy flat config keys are no longer supported: ${legacyKeys.join(", ")}`,
+		);
+		error(
+			`Run \`pressure migrate ${values["config-file"]}\` to update your config.`,
+		);
+		process.exit(1);
+	}
 	configFile = normalizeConfig(raw);
 }
 

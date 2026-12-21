@@ -10,6 +10,7 @@ import { buildHTML, cleanInlineOutputs } from "./content/html";
 import { loadHooks } from "./build/hooks";
 import { importFresh, nextImportEpoch } from "./shared/imports";
 import { config, isServe } from "./opts";
+import { info, success } from "./shared/log";
 import { startServer } from "./dev/serve";
 import { watchSources } from "./dev/watch";
 
@@ -35,7 +36,7 @@ async function build(writeHtml = true) {
 			);
 		} else if (existsSync(config.gen)) {
 			await importFresh(config.gen);
-			console.log("[PRESSURE] Gen script executed", config.gen);
+			info("Gen script executed", config.gen);
 		}
 	}
 
@@ -64,7 +65,7 @@ async function build(writeHtml = true) {
 	);
 	if (config.singleFile) cleanInlineOutputs(outputs);
 
-	console.log("[PRESSURE] Build Done");
+	success("Build Done");
 	return {
 		registry,
 		pages,

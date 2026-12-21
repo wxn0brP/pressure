@@ -1,5 +1,6 @@
 import { normalizeUrl } from "../shared/assets";
 import { matchesGlob } from "../shared/glob";
+import { warn } from "../shared/log";
 import type { Config } from "../opts";
 
 export interface BuiltPage {
@@ -54,9 +55,9 @@ export function checkLinks(
 	}
 
 	for (const warning of warnings) {
-		const message = `[PRESSURE] Broken local link ${warning}`;
-		if (config.linkCheck === "error") throw new Error(message);
-		console.warn(message);
+		const message = `Broken local link ${warning}`;
+		if (config.linkCheck === "error") throw new Error(`[PRESSURE] ${message}`);
+		warn(message);
 	}
 	return warnings.length;
 }

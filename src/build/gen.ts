@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { success } from "../shared/log";
 
 function scanDir(dir: string, fileList: string[] = []) {
 	const entries = fs.readdirSync(dir, {
@@ -64,5 +65,5 @@ ${exportEntries.map(e => `register("${e}", ${e});`).join("\n")}
 `;
 
 	fs.writeFileSync(outFile, content, "utf-8");
-	console.log(`[PRESSURE] Generated ${imports.length} imports`);
+	success(`Generated ${imports.length} imports`);
 }

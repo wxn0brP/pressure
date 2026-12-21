@@ -3,12 +3,12 @@ import stylePlugin from "esbuild-style-plugin";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { Config } from "../opts";
+import { info, success } from "../shared/log";
 import { resolveDefines } from "./define";
 
 export async function buildCode(config: Config) {
 	const { entryPoints, dir, external, singleFile, minify, split, jsx } = config;
-	if (!entryPoints.length)
-		return console.log("[PRESSURE] No entryPoints found");
+	if (!entryPoints.length) return info("No entryPoints found");
 
 	const define = await resolveDefines(config);
 
@@ -54,6 +54,6 @@ export async function buildCode(config: Config) {
 
 	const result = await esbuild.build(buildOptions);
 
-	console.log("[PRESSURE] entryPoints built", entryPoints);
+	success("entryPoints built", entryPoints);
 	return result.metafile;
 }

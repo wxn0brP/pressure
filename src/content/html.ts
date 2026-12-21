@@ -13,6 +13,7 @@ import {
 	normalizeUrl,
 	type AssetRegistry,
 } from "../shared/assets";
+import { detail, info, success } from "../shared/log";
 import { loadContext, readTemplateData, resolvePageData } from "./data";
 import { buildHead } from "./head";
 import type { BuildHooks } from "../build/hooks";
@@ -99,7 +100,7 @@ export async function buildHTML(
 		file => config.markdown || !file.endsWith(".md"),
 	);
 	if (!files.length) {
-		console.log("[PRESSURE] No HTML files found");
+		info("No HTML files found");
 		return [];
 	}
 
@@ -206,10 +207,8 @@ export async function buildHTML(
 	const broken = checkLinks(pages, config, known);
 	await hooks.afterBuild?.(pages);
 
-	console.log(
-		`[PRESSURE] HTML Build Done (${pages.length} pages, ${broken} broken links)`,
-	);
-	for (const page of pages) console.log(` - ${page.source} -> ${page.output}`);
+	success(`HTML Build Done (${pages.length} pages, ${broken} broken links)`);
+	for (const page of pages) detail(` - ${page.source} -> ${page.output}`);
 	return pages;
 }
 
@@ -219,6 +218,6 @@ export function cleanInlineOutputs(outputs: Map<string, string>) {
 		rmSync(file);
 		const map = `${file}.map`;
 		if (existsSync(map)) rmSync(map);
-		console.log(`[PRESSURE] Removed inlined ${file}`);
+		info(`Removed inlined ${file}`);
 	}
 }

@@ -1,6 +1,7 @@
 import { FalconFrame } from "@wxn0brp/falcon-frame";
 import { existsSync } from "node:fs";
 import { normalizeUrl, type AssetRegistry } from "../shared/assets";
+import { success } from "../shared/log";
 import type { BuiltPage } from "../site/link-check";
 import type { Config } from "../opts";
 
@@ -72,7 +73,7 @@ export async function startServer(
 	const server = await new Promise<any>(done => {
 		const instance = app.listen(config.port, () => done(instance));
 	});
-	console.log(`[PRESSURE] Dev server on http://localhost:${config.port}`);
+	success(`Dev server on http://localhost:${config.port}`);
 
 	return {
 		port: config.port,

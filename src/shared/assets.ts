@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import { detail, info } from "./log";
 import { listFiles } from "./glob";
 import type { AssetRoot, Config } from "../opts";
 
@@ -89,8 +90,8 @@ export function buildAssetRegistry(config: Config): AssetRegistry {
 		}
 	}
 
-	console.log(`[PRESSURE] Asset roots registered ${roots.length}`);
-	for (const root of roots) console.log(` - ${root.dir} -> ${root.url}`);
+	info(`Asset roots registered ${roots.length}`);
+	for (const root of roots) detail(` - ${root.dir} -> ${root.url}`);
 
 	const find = (url: string) => {
 		const key = normalizeUrl(url);

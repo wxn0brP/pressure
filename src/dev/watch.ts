@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { AssetRegistry } from "../shared/assets";
 import { expandGlobs, listFiles } from "../shared/glob";
+import { info } from "../shared/log";
 import { configuredLayoutFiles } from "../content/layouts";
 import type { Config } from "../opts";
 
@@ -84,7 +85,7 @@ export function watchSources(
 		previous = current;
 		busy = true;
 		try {
-			console.log("[PRESSURE] Change detected, rebuilding");
+			info("Change detected, rebuilding");
 			await rebuild();
 			onReload();
 		} finally {

@@ -18,7 +18,7 @@ import { loadContext, readTemplateData, resolvePageData } from "./data";
 import { buildHead } from "./head";
 import type { BuildHooks } from "../build/hooks";
 import { checkLinks, type BuiltPage } from "../site/link-check";
-import { inlineLayouts, resolveLayoutChain } from "./layouts";
+import { inlineLayouts, resolveLayoutChain, toArray } from "./layouts";
 import { renderMarkdown } from "./markdown";
 import type { Config } from "../opts";
 import { getOutputPath, outputToUrl } from "./paths";
@@ -129,7 +129,14 @@ export async function buildHTML(
 		}
 
 		const data = await resolvePageData(config, ctx, file, templateData);
-		const chain = resolveLayoutChain(config, file, ctx, data, templateData);
+		const resolvedChain = resolveLayoutChain(
+			config,
+			file,
+			ctx,
+			data,
+			templateData,
+		);
+		const chain = resolvedChain.length ? resolvedChain : toArray(ffVars.layout);
 		for (const layout of [
 			...chain,
 			...inlineLayouts(content),

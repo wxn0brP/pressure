@@ -30,7 +30,7 @@
         "esbuild-style-plugin": "^1.6.3",
         "marked": "^18.4.1",
         "picomatch": "^4.0.7",
-        "sass": "^1.109.0",
+        "sass": "^2.0.0",
         "vhtml": "^2.2.0"
     }
 }
